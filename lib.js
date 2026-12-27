@@ -17,11 +17,15 @@
   const himmel = g => ['nord', 'nordøst', 'øst', 'sørøst', 'sør', 'sørvest', 'vest', 'nordvest'][Math.round(g / 45) % 8];
   const meter = m => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
 
-  // «22.053.06.010» → «22». Uten punktum vet vi ikke hva som er felt.
-  function felt(nummer) {
-    const m = /^\s*0*([0-9]+[A-Za-zÆØÅæøå]?|[A-Za-zÆØÅæøå][0-9]*)\s*\./.exec(nummer || '');
-    return m ? m[1].toUpperCase() : '';
+  // Oslo kommune: gravplassnummer.felt.rad.nummer. «22.053.06.010» → felt 53, rad 6, grav 10.
+  // Andre former gjettes ikke; da står feltet tomt.
+  function deler(nummer) {
+    const m = /^\s*\d{1,3}\.(\d{1,3}[A-Za-z]?)\.(\d{1,3}[A-Za-z]?)\.(\d{1,4}[A-Za-z]?)\s*$/.exec(nummer || '');
+    if (!m) return null;
+    const [felt, rad, grav] = m.slice(1).map(s => s.replace(/^0+(?=\d)/, '').toUpperCase());
+    return { felt, rad, grav };
   }
+  const felt = nummer => deler(nummer)?.felt || '';
 
   const norm = s => (s || '').toLowerCase().replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -72,6 +76,6 @@
     }));
   }
 
-  const api = { avstand, retning, himmel, meter, felt, lesTekst, maal, vask };
+  const api = { avstand, retning, himmel, meter, deler, felt, lesTekst, maal, vask };
   if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
 })(this);

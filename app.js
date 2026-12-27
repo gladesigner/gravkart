@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.1.1', VERSJONSDATO = '27.12.2026 kl. 13:40';
+const VERSJON = '1.1.2', VERSJONSDATO = '27.12.2026 kl. 13:42';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -58,7 +58,7 @@ function settPos(g, pos, noyaktighet) {
 const lund = id => gravlunder.find(g => g.id === id);
 const TYPE = {
   grav: 'Nøyaktig plass er lagret.',
-  felt: 'Viser omtrent midt i feltet, ikke selve graven. Se etter gravnummeret derfra.',
+  felt: 'Viser omtrent midt i feltet, ikke selve graven. Finn raden og graven derfra.',
   nabo: 'Viser omtrent hvor feltet er, ut fra en annen grav du har lagret der.',
   gravlund: 'Viser bare midten av gravlunden. Bruk feltkartet for å finne feltet.'
 };
@@ -96,13 +96,13 @@ function tegnValgt() {
   const boks = $('valgt'), g = graver.find(x => x.id === valgtId);
   boks.hidden = !g;
   if (!g) { boks.replaceChildren(); return; }
-  const m = Grav.maal(g, graver, gravlunder, feltdata), f = Grav.felt(g.nummer), l = lund(g.gravlund);
+  const m = Grav.maal(g, graver, gravlunder, feltdata), d = Grav.deler(g.nummer), f = d?.felt, l = lund(g.gravlund);
   const rad = (k, v) => v ? [el('dt', {}, k), el('dd', {}, v)] : [];
   boks.replaceChildren(
     el('h2', { id: 'vnavn', tabindex: '-1' }, g.navn),
     el('div', { id: 'vei' }),
     el('p', { class: 'hjelp' }, TYPE[m.type] + (m.type === 'grav' && g.noyaktighet ? ` GPS-en var nøyaktig på ca. ${Math.round(g.noyaktighet)} m.` : '')),
-    el('dl', {}, ...rad('Født og død', g.datoer), ...rad('Gravlund', l.navn), ...rad('Felt', f), ...rad('Gravnummer', g.nummer), ...rad('Gravlagt med', g.med), ...rad('Notat', g.notat)),
+    el('dl', {}, ...rad('Født og død', g.datoer), ...rad('Gravlund', l.navn), ...rad('Felt', f), ...rad('Rad', d?.rad), ...rad('Grav i raden', d?.grav), ...rad('Gravnummer', g.nummer), ...rad('Gravlagt med', g.med), ...rad('Notat', g.notat)),
     el('div', { class: 'knapper' },
       el('button', { class: 'primaer', onclick: lagreHer }, 'Jeg står ved graven'),
       el('button', { onclick: () => { flytter = !flytter; tegnAlt(); kart.setView(m.pos, 19); }, 'aria-pressed': String(flytter) }, flytter ? 'Trykk i kartet der graven er' : 'Plasser i kartet'),
