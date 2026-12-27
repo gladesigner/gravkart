@@ -32,6 +32,7 @@ dialog h2{margin-top:0}dialog ol{padding-left:20px}label:not(.knapp){display:blo
 input,textarea,select{width:100%;font:inherit;padding:10px;border:1px solid var(--kant);border-radius:8px;background-color:var(--flate);color:var(--tekst)}
 select{appearance:none;padding-right:40px;background-repeat:no-repeat;background-position:right 12px center;background-size:16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231f2622' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E")}
 @media (prefers-color-scheme:dark){select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23eef1ec' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E")}}
+.medknapp{display:flex;gap:8px}.medknapp input{flex:1;min-width:0;font-size:1.2rem}.medknapp button{flex:none}#nrstatus{margin:4px 0;font-weight:600}
 #feil{color:var(--feil)}#feil:empty,[role=status]:empty{margin:0}
 .merke{border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #0008}.merke.grav{background:#a3341f}.merke.omtrent{background:#a3341f66;border-style:dashed;border-color:#a3341f}.merke.meg{background:#1b5fa8}
 .feltnr{text-align:center;font:600 13px/20px system-ui,sans-serif;color:#1f2622;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}

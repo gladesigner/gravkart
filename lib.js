@@ -25,6 +25,22 @@
     const [felt, rad, grav] = m.slice(1).map(s => s.replace(/^0+(?=\d)/, '').toUpperCase());
     return { felt, rad, grav };
   }
+  // Ti sifre uten punktum, slik man taster på mobil: 2205306010 → 22.053.06.010
+  function formater(nummer) {
+    const s = (nummer || '').trim();
+    const m = /^(\d{2})[\s,.]*(\d{3})[\s,.]*(\d{2})[\s,.]*(\d{3})$/.exec(s);
+    return m ? m.slice(1).join('.') : s;
+  }
+
+  // Gravplassnumre vi vet sikkert. Resten læres av graver brukeren har lagret.
+  function gjenkjenn(nummer, graver) {
+    if (!deler(nummer)) return '';
+    const n = s => parseInt(s, 10), nr = n(nummer);
+    const kjent = { 1: 'var-frelsers-gravlund', 22: 'nordre-gravlund' }[nr];
+    if (kjent) return kjent;
+    const like = new Set(graver.filter(g => deler(g.nummer) && n(g.nummer) === nr).map(g => g.gravlund));
+    return like.size === 1 ? [...like][0] : '';
+  }
   const felt = nummer => deler(nummer)?.felt || '';
 
   const norm = s => (s || '').toLowerCase().replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -46,7 +62,7 @@
     const plass = norm(etter('gravplass').join(' '));
     const g = gravlunder.filter(x => plass.startsWith(norm(x.navn)));
     if (g.length === 1) ut.gravlund = g[0].id;
-    ut.nummer = (etter('gravnummer')[0] || '');
+    ut.nummer = etter('gravnummer')[0] || (/\b\d{2}\.\d{3}[A-Za-z]?\.\d{2}\.\d{3}\b/.exec(tekst || '') || [''])[0] || (l.length === 1 && deler(formater(l[0])) ? formater(l[0]) : '');
     ut.med = etter('gravlagt med').join(', ');
     return ut;
   }
@@ -76,6 +92,6 @@
     }));
   }
 
-  const api = { avstand, retning, himmel, meter, deler, felt, lesTekst, maal, vask };
+  const api = { avstand, retning, himmel, meter, deler, formater, gjenkjenn, felt, lesTekst, maal, vask };
   if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
 })(this);

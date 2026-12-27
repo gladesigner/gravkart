@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.1.2', VERSJONSDATO = '27.12.2026 kl. 13:42';
+const VERSJON = '1.2.0', VERSJONSDATO = '27.12.2026 kl. 13:46';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -187,26 +187,50 @@ $('gps').addEventListener('click', () => { if (vakt !== null) stoppGps(); else {
 /* ---------- Skjema ---------- */
 function apne(g) {
   redigerer = g || null;
-  $('skjema').reset(); $('feil').textContent = ''; $('limstatus').textContent = '';
+  $('skjema').reset(); $('feil').textContent = ''; $('nrstatus').textContent = ''; autoGravlund = '';
   $('dtittel').textContent = g ? 'Endre grav' : 'Legg til grav';
   $('limdel').hidden = !!g;
   if (g) for (const k of ['navn', 'datoer', 'gravlund', 'nummer', 'med', 'notat']) $('f' + k).value = g[k];
   $('dialog').showModal();
+  if (!g) $('fnummer').focus();
 }
 $('ny').addEventListener('click', () => apne());
 $('avbryt').addEventListener('click', () => $('dialog').close());
-$('lim').addEventListener('input', () => {
-  if (!$('lim').value.trim()) { $('limstatus').textContent = ''; return; }
-  const d = Grav.lesTekst($('lim').value, gravlunder);
-  for (const k of Object.keys(d)) $('f' + k).value = d[k];
-  const mangler = [!d.navn && 'navn', !d.gravlund && 'gravlund', !d.nummer && 'gravnummer'].filter(Boolean);
-  $('limstatus').textContent = mangler.length ? 'Fant ikke ' + mangler.join(', ') + '. Fyll ut selv.' : 'Feltene er fylt ut. Se over og lagre.';
+let autoGravlund = ''; // gravlunden appen selv valgte, så brukerens eget valg ikke overstyres
+function lesNummer() {
+  const f = $('fnummer'), ny = Grav.formater(f.value);
+  if (ny !== f.value && f.selectionStart === f.value.length) f.value = ny;
+  const d = Grav.deler(ny), v = $('fgravlund');
+  if (!d) { $('nrstatus').textContent = ''; return; }
+  if (!v.value || v.value === autoGravlund) { autoGravlund = Grav.gjenkjenn(ny, graver); v.value = autoGravlund; }
+  const g = lund(v.value), sted = `felt ${d.felt}, rad ${d.rad}, grav ${d.grav}`;
+  if (!g) $('nrstatus').textContent = `Det er ${sted}. Velg gravlund under, så husker appen den til neste gang.`;
+  else if (feltdata[g.id] && !feltdata[g.id][d.felt]) $('nrstatus').textContent = `${g.navn}, ${sted}. Fant ikke feltet i kartet. Sjekk nummeret og gravlunden.`;
+  else $('nrstatus').textContent = `${g.navn}, ${sted}.`;
+}
+function brukTekst(tekst) {
+  const d = Grav.lesTekst(tekst, gravlunder);
+  if (!d.nummer && !d.navn) { $('nrstatus').textContent = 'Fant ikke noe gravnummer i det du kopierte.'; return; }
+  for (const k of Object.keys(d)) if (d[k]) $('f' + k).value = d[k];
+  lesNummer();
+}
+$('fnummer').addEventListener('input', lesNummer);
+$('fgravlund').addEventListener('change', lesNummer);
+$('fnummer').addEventListener('paste', e => {
+  const t = e.clipboardData.getData('text');
+  if (t.trim().includes('\n')) { e.preventDefault(); brukTekst(t); }
+});
+$('limknapp').addEventListener('click', async () => {
+  try { brukTekst(await navigator.clipboard.readText()); }
+  catch { $('nrstatus').textContent = 'Fikk ikke lest det du kopierte. Hold fingeren i feltet og velg Lim inn.'; $('fnummer').focus(); }
 });
 $('skjema').addEventListener('submit', e => {
   e.preventDefault();
   const v = k => $('f' + k).value.trim();
-  if (!v('navn') || !v('gravlund')) { $('feil').textContent = 'Fyll ut navn og velg gravlund.'; $(v('navn') ? 'fgravlund' : 'fnavn').focus(); return; }
+  if (!v('gravlund') || !(v('nummer') || v('navn'))) { $('feil').textContent = v('gravlund') ? 'Fyll ut gravnummer eller navn.' : 'Velg gravlund.'; $(v('gravlund') ? 'fnummer' : 'fgravlund').focus(); return; }
   const data = Object.fromEntries(['navn', 'datoer', 'gravlund', 'nummer', 'med', 'notat'].map(k => [k, v(k)]));
+  data.nummer = Grav.formater(data.nummer);
+  if (!data.navn) data.navn = 'Grav ' + data.nummer;
   let g = redigerer;
   if (g) { if (g.gravlund !== data.gravlund) { g.pos = null; g.noyaktighet = null; } Object.assign(g, data); }
   else { g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), pos: null, noyaktighet: null, ...data }; graver.push(g); }

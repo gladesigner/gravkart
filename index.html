@@ -50,21 +50,14 @@
 <dialog id="dialog" aria-labelledby="dtittel">
   <form id="skjema" novalidate>
     <h2 id="dtittel">Legg til grav</h2>
-    <div id="limdel">
-      <ol>
-        <li><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a></li>
-        <li>Merk og kopier all tekst på siden om graven</li>
-        <li>Lim den inn her, så fylles feltene ut</li>
-      </ol>
-      <label for="lim">Tekst fra grav.no</label>
-      <textarea id="lim" rows="3"></textarea>
-      <p id="limstatus" role="status"></p>
-    </div>
-    <label for="fnavn">Navn</label><input id="fnavn" required autocomplete="off">
-    <label for="fdatoer">Født og død</label><input id="fdatoer" autocomplete="off">
+    <p id="limdel"><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a> og skriv inn gravnummeret derfra.</p>
+    <label for="fnummer">Gravnummer</label>
+    <div class="medknapp"><input id="fnummer" inputmode="numeric" autocomplete="off" aria-describedby="nrhjelp nrstatus"><button type="button" id="limknapp">Lim inn</button></div>
+    <p id="nrhjelp" class="hjelp">Tast bare de ti sifrene, uten punktum. «Lim inn» tar også hele teksten fra siden.</p>
+    <p id="nrstatus" role="status"></p>
     <label for="fgravlund">Gravlund</label><select id="fgravlund" required></select>
-    <label for="fnummer">Gravnummer</label><input id="fnummer" autocomplete="off" aria-describedby="nrhjelp">
-    <p id="nrhjelp" class="hjelp">Gravplass, felt, rad og grav. 22.053.06.010 er felt 53, rad 6, grav 10.</p>
+    <label for="fnavn">Navn (kan stå tomt)</label><input id="fnavn" autocomplete="off">
+    <label for="fdatoer">Født og død</label><input id="fdatoer" autocomplete="off">
     <label for="fmed">Gravlagt med</label><textarea id="fmed" rows="2"></textarea>
     <label for="fnotat">Notat</label><textarea id="fnotat" rows="2"></textarea>
     <p id="feil" role="alert"></p>
