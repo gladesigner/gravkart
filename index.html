@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cache.kartverket.no https://tile.openstreetmap.org; connect-src 'self' https://cache.kartverket.no https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2f4a3c">
+<title>Gravkart Oslo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="hopp" href="#panel">Hopp til gravlisten</a>
+<header>
+  <h1>Gravkart Oslo</h1>
+  <button id="ny" class="primaer">Legg til grav</button>
+</header>
+<main>
+  <section class="kartdel" aria-label="Kart">
+    <div id="kart"></div>
+    <button id="gps" aria-pressed="false">Vis hvor jeg er</button>
+    <p id="gpsstatus" role="status"></p>
+  </section>
+  <section id="panel" tabindex="-1" aria-label="Graver og gravlunder">
+    <div id="valgt" hidden></div>
+    <h2>Mine graver</h2>
+    <ul id="graver" class="liste"></ul>
+    <h2>Gravlunder</h2>
+    <ul id="gravlunder" class="liste"></ul>
+    <details>
+      <summary>Sikkerhetskopi</summary>
+      <p>Gravene lagres bare i denne nettleseren. Ta en kopi hvis du vil flytte dem til en annen enhet.</p>
+      <div class="knapper">
+        <button id="eksport">Last ned kopi</button>
+        <label class="knapp">Hent inn kopi<input id="import" type="file" accept="application/json,.json"></label>
+      </div>
+      <p id="kopistatus" role="status"></p>
+    </details>
+  </section>
+</main>
+<footer>
+  <span id="versjon"></span>
+  <span>Kart: © Kartverket og <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-bidragsytere</a>. Feltnumre: etter Oslo kommunes feltkart</span>
+</footer>
+
+<dialog id="dialog" aria-labelledby="dtittel">
+  <form id="skjema" novalidate>
+    <h2 id="dtittel">Legg til grav</h2>
+    <div id="limdel">
+      <ol>
+        <li><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a></li>
+        <li>Merk og kopier all tekst på siden om graven</li>
+        <li>Lim den inn her, så fylles feltene ut</li>
+      </ol>
+      <label for="lim">Tekst fra grav.no</label>
+      <textarea id="lim" rows="3"></textarea>
+      <p id="limstatus" role="status"></p>
+    </div>
+    <label for="fnavn">Navn</label><input id="fnavn" required autocomplete="off">
+    <label for="fdatoer">Født og død</label><input id="fdatoer" autocomplete="off">
+    <label for="fgravlund">Gravlund</label><select id="fgravlund" required></select>
+    <label for="fnummer">Gravnummer</label><input id="fnummer" autocomplete="off" aria-describedby="nrhjelp">
+    <p id="nrhjelp" class="hjelp">Første del er feltet. 22.053.06.010 ligger i felt 22.</p>
+    <label for="fmed">Gravlagt med</label><textarea id="fmed" rows="2"></textarea>
+    <label for="fnotat">Notat</label><textarea id="fnotat" rows="2"></textarea>
+    <p id="feil" role="alert"></p>
+    <div class="knapper"><button type="submit" class="primaer">Lagre</button><button type="button" id="avbryt">Avbryt</button></div>
+  </form>
+</dialog>
+<script src="leaflet/leaflet.js"></script>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

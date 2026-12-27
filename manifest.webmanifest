@@ -1,0 +1,1 @@
+{"name": "Gravkart Oslo", "short_name": "Gravkart", "lang": "nb", "start_url": "./", "display": "standalone", "background_color": "#f6f3ec", "theme_color": "#2f4a3c", "icons": [{"src": "ikon.svg", "sizes": "any", "type": "image/svg+xml"}, {"src": "ikon-512.png", "sizes": "512x512", "type": "image/png"}]}

@@ -1,0 +1,77 @@
+// Rene funksjoner uten side eller kart, så de kan testes for seg.
+(function (rot) {
+  const rad = g => g * Math.PI / 180;
+
+  function avstand(a, b) { // meter
+    const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+    return 12742000 * Math.asin(Math.sqrt(h));
+  }
+
+  function retning(a, b) { // grader fra nord
+    const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+    const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+
+  const himmel = g => ['nord', 'nordøst', 'øst', 'sørøst', 'sør', 'sørvest', 'vest', 'nordvest'][Math.round(g / 45) % 8];
+  const meter = m => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+
+  // «22.053.06.010» → «22». Uten punktum vet vi ikke hva som er felt.
+  function felt(nummer) {
+    const m = /^\s*0*([0-9]+[A-Za-zÆØÅæøå]?|[A-Za-zÆØÅæøå][0-9]*)\s*\./.exec(nummer || '');
+    return m ? m[1].toUpperCase() : '';
+  }
+
+  const norm = s => (s || '').toLowerCase().replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  // Leser teksten brukeren har kopiert fra en gravside. Det som ikke finnes, står tomt.
+  function lesTekst(tekst, gravlunder) {
+    const l = (tekst || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const ut = { navn: '', datoer: '', gravlund: '', nummer: '', med: '' };
+    const overskrift = /^(gravplass|gravnummer|festenummer|gravlagt med|festeutløp|om graven|myndighet|om gravenmyndighet)$/i;
+    const etter = navn => {
+      const i = l.findIndex(s => s.toLowerCase() === navn);
+      if (i < 0) return [];
+      const r = [];
+      for (let j = i + 1; j < l.length && !overskrift.test(l[j]); j++) r.push(l[j]);
+      return r;
+    };
+    const d = l.findIndex(s => /^\d{2}\.\d{2}\.\d{4}\s*[-–]\s*\d{2}\.\d{2}\.\d{4}/.test(s));
+    if (d > 0) { ut.navn = l[d - 1]; ut.datoer = l[d]; }
+    const plass = norm(etter('gravplass').join(' '));
+    const g = gravlunder.filter(x => plass.startsWith(norm(x.navn)));
+    if (g.length === 1) ut.gravlund = g[0].id;
+    ut.nummer = (etter('gravnummer')[0] || '');
+    ut.med = etter('gravlagt med').join(', ');
+    return ut;
+  }
+
+  // Beste kjente mål for en grav, og hvor nøyaktig det er.
+  function maal(grav, graver, gravlunder, feltdata) {
+    if (grav.pos) return { pos: grav.pos, type: 'grav' };
+    const f = felt(grav.nummer), g = gravlunder.find(x => x.id === grav.gravlund);
+    if (f) {
+      const kjent = (feltdata[grav.gravlund] || {})[f];
+      if (kjent) return { pos: kjent, type: 'felt' };
+      const naboer = graver.filter(x => x.pos && x.gravlund === grav.gravlund && felt(x.nummer) === f);
+      if (naboer.length) return { pos: [0, 1].map(i => naboer.reduce((s, x) => s + x.pos[i], 0) / naboer.length), type: 'nabo' };
+    }
+    return g ? { pos: g.midt, type: 'gravlund' } : null;
+  }
+
+  const gyldigPos = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+
+  // Vasker en sikkerhetskopi: bare kjente felt og riktige typer slipper inn.
+  function vask(liste, gravlunder) {
+    if (!Array.isArray(liste)) throw new Error('Filen er ikke en gravliste');
+    const s = v => typeof v === 'string' ? v.slice(0, 2000) : '';
+    return liste.filter(g => g && s(g.navn) && s(g.id) && gravlunder.some(x => x.id === g.gravlund)).map(g => ({
+      id: s(g.id), navn: s(g.navn), datoer: s(g.datoer), gravlund: g.gravlund, nummer: s(g.nummer), med: s(g.med), notat: s(g.notat),
+      pos: gyldigPos(g.pos) ? g.pos : null, noyaktighet: Number.isFinite(g.noyaktighet) ? g.noyaktighet : null
+    }));
+  }
+
+  const api = { avstand, retning, himmel, meter, felt, lesTekst, maal, vask };
+  if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
+})(this);

@@ -1,0 +1,246 @@
+'use strict';
+const VERSJON = '1.1.1', VERSJONSDATO = '27.12.2026 kl. 13:40';
+const $ = id => document.getElementById(id);
+const NOKKEL = 'gravkart-graver';
+let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
+let min = null, vakt = null, kompass = null, flytter = false;
+
+function el(tag, egenskaper, ...barn) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(egenskaper || {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...barn.filter(b => b !== null && b !== undefined && b !== ''));
+  return e;
+}
+
+/* ---------- Kart ---------- */
+const kart = L.map('kart', { zoomControl: false }).setView([59.925, 10.77], 11);
+L.control.zoom({ position: 'topright', zoomInTitle: 'Zoom inn', zoomOutTitle: 'Zoom ut' }).addTo(kart);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
+const topo = L.tileLayer('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png', { maxZoom: 21, maxNativeZoom: 18, attribution: '© Kartverket' });
+osm.addTo(kart);
+L.control.layers({ 'Stier og veier (OpenStreetMap)': osm, 'Norgeskart (Kartverket)': topo }, null, { position: 'topright' }).addTo(kart);
+L.control.scale({ imperial: false }).addTo(kart);
+const lagGravlund = L.layerGroup().addTo(kart), lagGrav = L.layerGroup().addTo(kart), lagMeg = L.layerGroup().addTo(kart);
+const lagFelt = L.layerGroup();
+// Feltnumrene blir uleselige på avstand, så de vises bare når kartet er zoomet inn
+kart.on('zoomend', () => { if (kart.getZoom() >= 17) lagFelt.addTo(kart); else lagFelt.remove(); });
+const ikon = (klasse, str) => L.divIcon({ className: 'merke ' + klasse, iconSize: [str, str] });
+
+function tegnGraver() {
+  lagGrav.clearLayers();
+  for (const g of graver) {
+    const m = Grav.maal(g, graver, gravlunder, feltdata);
+    if (!m || (m.type !== 'grav' && g.id !== valgtId)) continue;
+    const valgt = g.id === valgtId;
+    const merke = L.marker(m.pos, { icon: ikon((m.type === 'grav' ? 'grav' : 'omtrent') + (valgt ? ' valgt' : ''), valgt ? 30 : 22), title: g.navn, alt: g.navn, draggable: valgt && flytter });
+    merke.on('click', () => velg(g.id));
+    merke.on('dragend', () => { const p = merke.getLatLng(); settPos(g, [p.lat, p.lng], null); });
+    merke.addTo(lagGrav);
+    if (valgt && min) L.polyline([min.pos, m.pos], { color: '#a3341f', weight: 3, dashArray: '6 8', interactive: false }).addTo(lagGrav);
+  }
+}
+
+/* ---------- Lagring ---------- */
+function lagre() {
+  try { localStorage.setItem(NOKKEL, JSON.stringify(graver)); return true; }
+  catch { $('kopistatus').textContent = 'Nettleseren lot meg ikke lagre. Last ned en kopi.'; return false; }
+}
+function settPos(g, pos, noyaktighet) {
+  g.pos = pos; g.noyaktighet = noyaktighet; flytter = false;
+  lagre(); tegnAlt();
+}
+
+/* ---------- Lister ---------- */
+const lund = id => gravlunder.find(g => g.id === id);
+const TYPE = {
+  grav: 'Nøyaktig plass er lagret.',
+  felt: 'Viser omtrent midt i feltet, ikke selve graven. Se etter gravnummeret derfra.',
+  nabo: 'Viser omtrent hvor feltet er, ut fra en annen grav du har lagret der.',
+  gravlund: 'Viser bare midten av gravlunden. Bruk feltkartet for å finne feltet.'
+};
+
+function tegnLister() {
+  $('graver').replaceChildren(...(graver.length ? graver.map(g => {
+    const m = Grav.maal(g, graver, gravlunder, feltdata), f = Grav.felt(g.nummer);
+    return el('li', {}, el('button', { class: 'rad', onclick: () => velg(g.id), 'aria-current': String(g.id === valgtId) },
+      el('strong', {}, g.navn),
+      el('span', {}, [lund(g.gravlund).navn, f && 'felt ' + f, min && m && Grav.meter(Grav.avstand(min.pos, m.pos))].filter(Boolean).join(' · '))));
+  }) : [el('li', { class: 'tom' }, 'Ingen graver ennå. Trykk «Legg til grav».')]));
+  const l = gravlunder.map(g => ({ g, d: min ? Grav.avstand(min.pos, g.midt) : null }));
+  if (min) l.sort((a, b) => a.d - b.d);
+  $('gravlunder').replaceChildren(...l.map(({ g, d }) => el('li', { class: 'lund' },
+    el('button', { class: 'rad', onclick: () => visGravlund(g) }, el('strong', {}, g.navn), d === null ? '' : el('span', {}, Grav.meter(d))),
+    el('a', { href: g.side, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Feltkart for ' + g.navn + ' hos Oslo kommune (ny fane)' }, 'Feltkart'))));
+}
+
+function visGravlund(g) { kart.fitBounds(L.latLngBounds(g.omriss.flat()), { padding: [20, 20] }); $('kart').scrollIntoView({ block: 'nearest' }); }
+
+function tegnVei() {
+  const vei = $('vei'), g = graver.find(x => x.id === valgtId);
+  if (!vei || !g) return;
+  const m = Grav.maal(g, graver, gravlunder, feltdata);
+  if (!min) { vei.replaceChildren('Slå på «Vis hvor jeg er» for avstand og retning.'); return; }
+  const d = Grav.avstand(min.pos, m.pos), r = Grav.retning(min.pos, m.pos);
+  const pil = el('span', { class: 'pil', 'aria-hidden': 'true' }, '↑');
+  pil.style.transform = `rotate(${r - (kompass ?? 0)}deg)`;
+  const fremme = d <= Math.max(8, min.noyaktighet);
+  vei.replaceChildren(pil, el('span', {}, el('strong', {}, fremme ? 'Du er omtrent fremme' : `${Grav.meter(d)} mot ${Grav.himmel(r)}`),
+    el('small', {}, kompass === null ? 'Pila regner med at toppen av skjermen peker mot nord.' : 'Pila følger kompasset.')));
+}
+
+function tegnValgt() {
+  const boks = $('valgt'), g = graver.find(x => x.id === valgtId);
+  boks.hidden = !g;
+  if (!g) { boks.replaceChildren(); return; }
+  const m = Grav.maal(g, graver, gravlunder, feltdata), f = Grav.felt(g.nummer), l = lund(g.gravlund);
+  const rad = (k, v) => v ? [el('dt', {}, k), el('dd', {}, v)] : [];
+  boks.replaceChildren(
+    el('h2', { id: 'vnavn', tabindex: '-1' }, g.navn),
+    el('div', { id: 'vei' }),
+    el('p', { class: 'hjelp' }, TYPE[m.type] + (m.type === 'grav' && g.noyaktighet ? ` GPS-en var nøyaktig på ca. ${Math.round(g.noyaktighet)} m.` : '')),
+    el('dl', {}, ...rad('Født og død', g.datoer), ...rad('Gravlund', l.navn), ...rad('Felt', f), ...rad('Gravnummer', g.nummer), ...rad('Gravlagt med', g.med), ...rad('Notat', g.notat)),
+    el('div', { class: 'knapper' },
+      el('button', { class: 'primaer', onclick: lagreHer }, 'Jeg står ved graven'),
+      el('button', { onclick: () => { flytter = !flytter; tegnAlt(); kart.setView(m.pos, 19); }, 'aria-pressed': String(flytter) }, flytter ? 'Trykk i kartet der graven er' : 'Plasser i kartet'),
+      el('a', { class: 'knapp', href: l.side, target: '_blank', rel: 'noopener noreferrer' }, 'Feltkart (ny fane)'),
+      el('a', { class: 'knapp', href: `https://www.google.com/maps/dir/?api=1&destination=${m.pos.join(',')}`, target: '_blank', rel: 'noopener noreferrer' }, 'Reisevei i Google Maps (ny fane)'),
+      el('button', { onclick: () => apne(g) }, 'Endre'),
+      g.pos ? el('button', { onclick: () => settPos(g, null, null) }, 'Fjern lagret plass') : '',
+      el('button', { onclick: () => slett(g) }, 'Slett')),
+    el('p', { id: 'valgtstatus', role: 'status' }));
+  tegnVei();
+}
+function tegnAlt() { tegnLister(); tegnValgt(); tegnGraver(); }
+
+function velg(id) {
+  valgtId = id; flytter = false; tegnAlt();
+  const g = graver.find(x => x.id === id), m = Grav.maal(g, graver, gravlunder, feltdata);
+  if (m.type === 'gravlund') visGravlund(lund(g.gravlund)); else kart.setView(m.pos, 18);
+  $('vnavn').focus({ preventScroll: true });
+}
+function slett(g) {
+  if (!confirm(`Slette ${g.navn} fra listen?`)) return;
+  graver = graver.filter(x => x !== g); valgtId = null; lagre(); tegnAlt(); $('panel').focus();
+}
+kart.on('click', e => {
+  const g = graver.find(x => x.id === valgtId);
+  if (flytter && g) settPos(g, [e.latlng.lat, e.latlng.lng], null);
+});
+
+/* ---------- GPS og kompass ---------- */
+function lagreHer() {
+  const g = graver.find(x => x.id === valgtId), si = t => { $('valgtstatus').textContent = t; };
+  if (!min) { startGps(); si('Venter på GPS. Trykk en gang til når posisjonen vises.'); return; }
+  if (Date.now() - min.tid > 30000) { si('Posisjonen er gammel. Vent litt og prøv igjen.'); return; }
+  if (min.noyaktighet > 30) { si(`GPS-en er bare nøyaktig på ${Math.round(min.noyaktighet)} m. Vent litt, eller bruk «Plasser i kartet».`); return; }
+  settPos(g, min.pos, min.noyaktighet); $('valgtstatus').textContent = 'Plassen er lagret.';
+}
+function startGps() {
+  if (vakt !== null) return;
+  if (!navigator.geolocation || !window.isSecureContext) { $('gpsstatus').textContent = 'GPS krever at siden åpnes med https.'; return; }
+  $('gpsstatus').textContent = 'Finner posisjonen …';
+  let forste = true;
+  vakt = navigator.geolocation.watchPosition(p => {
+    min = { pos: [p.coords.latitude, p.coords.longitude], noyaktighet: p.coords.accuracy, tid: p.timestamp };
+    $('gpsstatus').textContent = `Nøyaktig på ca. ${Math.round(min.noyaktighet)} m`;
+    lagMeg.clearLayers();
+    L.circle(min.pos, { radius: min.noyaktighet, weight: 1, color: '#1b5fa8', fillOpacity: .12, interactive: false }).addTo(lagMeg);
+    L.marker(min.pos, { icon: ikon('meg', 18), interactive: false, keyboard: false, alt: 'Du er her' }).addTo(lagMeg);
+    // Listene tegnes bare om når fokus ikke står i dem, så tastaturbrukere ikke mister plassen
+    if (forste || !document.activeElement.closest('.liste')) tegnLister();
+    tegnVei(); tegnGraver();
+    if (forste) { forste = false; if (!valgtId) kart.setView(min.pos, 15); }
+  }, f => {
+    $('gpsstatus').textContent = f.code === 1 ? 'Du har ikke gitt tilgang til posisjon. Slå det på i nettleseren.' : 'Får ikke tak i posisjonen akkurat nå.';
+    if (f.code === 1) stoppGps(true);
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  $('gps').setAttribute('aria-pressed', 'true'); $('gps').textContent = 'Skjul hvor jeg er';
+}
+function stoppGps(behold) {
+  if (vakt !== null) navigator.geolocation.clearWatch(vakt);
+  vakt = null; min = null; lagMeg.clearLayers();
+  $('gps').setAttribute('aria-pressed', 'false'); $('gps').textContent = 'Vis hvor jeg er';
+  if (!behold) $('gpsstatus').textContent = '';
+  tegnAlt();
+}
+function kompassInn(e) {
+  let k = null;
+  if (Number.isFinite(e.webkitCompassHeading)) k = e.webkitCompassHeading;
+  else if (e.absolute && Number.isFinite(e.alpha)) k = 360 - e.alpha;
+  if (k === null) return;
+  const ny = (k + (screen.orientation?.angle || 0)) % 360;
+  if (kompass === null || Math.abs(ny - kompass) > 3) { kompass = ny; tegnVei(); }
+}
+async function startKompass() {
+  try {
+    const D = window.DeviceOrientationEvent;
+    if (D?.requestPermission && await D.requestPermission() !== 'granted') return;
+    addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', kompassInn);
+  } catch { /* uten kompass viser pila retning fra nord */ }
+}
+$('gps').addEventListener('click', () => { if (vakt !== null) stoppGps(); else { startKompass(); startGps(); } });
+
+/* ---------- Skjema ---------- */
+function apne(g) {
+  redigerer = g || null;
+  $('skjema').reset(); $('feil').textContent = ''; $('limstatus').textContent = '';
+  $('dtittel').textContent = g ? 'Endre grav' : 'Legg til grav';
+  $('limdel').hidden = !!g;
+  if (g) for (const k of ['navn', 'datoer', 'gravlund', 'nummer', 'med', 'notat']) $('f' + k).value = g[k];
+  $('dialog').showModal();
+}
+$('ny').addEventListener('click', () => apne());
+$('avbryt').addEventListener('click', () => $('dialog').close());
+$('lim').addEventListener('input', () => {
+  if (!$('lim').value.trim()) { $('limstatus').textContent = ''; return; }
+  const d = Grav.lesTekst($('lim').value, gravlunder);
+  for (const k of Object.keys(d)) $('f' + k).value = d[k];
+  const mangler = [!d.navn && 'navn', !d.gravlund && 'gravlund', !d.nummer && 'gravnummer'].filter(Boolean);
+  $('limstatus').textContent = mangler.length ? 'Fant ikke ' + mangler.join(', ') + '. Fyll ut selv.' : 'Feltene er fylt ut. Se over og lagre.';
+});
+$('skjema').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = k => $('f' + k).value.trim();
+  if (!v('navn') || !v('gravlund')) { $('feil').textContent = 'Fyll ut navn og velg gravlund.'; $(v('navn') ? 'fgravlund' : 'fnavn').focus(); return; }
+  const data = Object.fromEntries(['navn', 'datoer', 'gravlund', 'nummer', 'med', 'notat'].map(k => [k, v(k)]));
+  let g = redigerer;
+  if (g) { if (g.gravlund !== data.gravlund) { g.pos = null; g.noyaktighet = null; } Object.assign(g, data); }
+  else { g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), pos: null, noyaktighet: null, ...data }; graver.push(g); }
+  lagre(); $('dialog').close(); velg(g.id);
+});
+
+/* ---------- Sikkerhetskopi ---------- */
+$('eksport').addEventListener('click', () => {
+  const u = URL.createObjectURL(new Blob([JSON.stringify(graver, null, 1)], { type: 'application/json' }));
+  el('a', { href: u, download: 'gravkart-kopi.json' }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+});
+$('import').addEventListener('change', async e => {
+  const fil = e.target.files[0]; if (!fil) return;
+  try {
+    const inn = Grav.vask(JSON.parse(await fil.text()), gravlunder), kjente = new Set(graver.map(g => g.id));
+    const nye = inn.filter(g => !kjente.has(g.id));
+    graver.push(...nye); lagre(); tegnAlt();
+    $('kopistatus').textContent = `Hentet inn ${nye.length} nye graver. ${inn.length - nye.length} fantes fra før.`;
+  } catch { $('kopistatus').textContent = 'Filen kunne ikke leses som en kopi fra Gravkart.'; }
+  e.target.value = '';
+});
+
+/* ---------- Start ---------- */
+$('versjon').textContent = `Gravkart v${VERSJON} · ${VERSJONSDATO}`;
+(async () => {
+  try {
+    [gravlunder, feltdata] = await Promise.all(['gravlunder.json', 'felt.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); }));
+  } catch { $('gpsstatus').textContent = 'Fikk ikke lastet gravlundene. Last siden på nytt.'; return; }
+  try { graver = Grav.vask(JSON.parse(localStorage.getItem(NOKKEL) || '[]'), gravlunder); } catch { graver = []; }
+  $('fgravlund').append(el('option', { value: '' }, 'Velg gravlund'), ...gravlunder.map(g => el('option', { value: g.id }, g.navn)));
+  for (const g of gravlunder) L.polygon(g.omriss.map(r => [r]), { color: '#2f4a3c', weight: 2, fillOpacity: .06, interactive: false }).addTo(lagGravlund);
+  for (const felter of Object.values(feltdata)) for (const [nr, pos] of Object.entries(felter)) {
+    L.marker(pos, { icon: L.divIcon({ className: 'feltnr', html: el('span', {}, nr), iconSize: [40, 20] }), interactive: false, keyboard: false }).addTo(lagFelt);
+  }
+  tegnAlt();
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
