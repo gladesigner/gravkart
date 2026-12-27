@@ -55,7 +55,11 @@
 
   // Leser teksten brukeren har kopiert fra en gravside. Det som ikke finnes, står tomt.
   function lesTekst(tekst, gravlunder) {
-    const l = (tekst || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    // Tekst fra et skjermbilde kan ha overskrift og verdi på samme linje
+    const l = (tekst || '').split(/\r?\n/).flatMap(s => {
+      const m = /^\s*(gravplass|gravnummer|festenummer|gravlagt med|festeutløp)\s*:?\s+(\S.*)$/i.exec(s);
+      return m ? [m[1], m[2]] : [s];
+    }).map(s => s.trim()).filter(Boolean);
     const ut = { navn: '', datoer: '', gravlund: '', nummer: '', med: '' };
     const overskrift = /^(gravplass|gravnummer|festenummer|gravlagt med|festeutløp|om graven|myndighet|om gravenmyndighet)$/i;
     const etter = navn => {

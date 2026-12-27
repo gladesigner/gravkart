@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.2.1', VERSJONSDATO = '27.12.2026 kl. 13:50';
+const VERSJON = '1.2.1', VERSJONSDATO = '27.12.2026 kl. 13:51';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -216,6 +216,7 @@ function brukTekst(tekst) {
   if (!d.nummer && !d.navn) { $('nrstatus').textContent = 'Fant ikke noe gravnummer i det du kopierte.'; return; }
   for (const k of Object.keys(d)) if (d[k]) $('f' + k).value = d[k];
   lesNummer();
+  $('nrstatus').textContent = d.navn ? `${d.navn}. ${$('nrstatus').textContent}` : `${$('nrstatus').textContent} Navnet var ikke med i det du kopierte.`;
 }
 $('fnummer').addEventListener('input', lesNummer);
 $('fgravlund').addEventListener('change', lesNummer);
