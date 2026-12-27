@@ -32,6 +32,13 @@
     return m ? m.slice(1).join('.') : s;
   }
 
+  // Setter inn punktum mens man taster: 22053 → 22.053. (bokstaver i nummeret røres ikke)
+  function underveis(s) {
+    if (!/^[\d.]+$/.test(s)) return s;
+    const n = s.replace(/\./g, '').slice(0, 10);
+    return [[0, 2], [2, 5], [5, 7], [7, 10]].map(([a, b]) => n.slice(a, b) + (n.length >= b && b < 10 ? '.' : '')).join('');
+  }
+
   // Gravplassnumre vi vet sikkert. Resten læres av graver brukeren har lagret.
   function gjenkjenn(nummer, graver) {
     if (!deler(nummer)) return '';
@@ -92,6 +99,6 @@
     }));
   }
 
-  const api = { avstand, retning, himmel, meter, deler, formater, gjenkjenn, felt, lesTekst, maal, vask };
+  const api = { avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
   if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
 })(this);

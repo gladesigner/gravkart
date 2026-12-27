@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.2.0', VERSJONSDATO = '27.12.2026 kl. 13:46';
+const VERSJON = '1.2.1', VERSJONSDATO = '27.12.2026 kl. 13:50';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -197,8 +197,11 @@ function apne(g) {
 $('ny').addEventListener('click', () => apne());
 $('avbryt').addEventListener('click', () => $('dialog').close());
 let autoGravlund = ''; // gravlunden appen selv valgte, så brukerens eget valg ikke overstyres
-function lesNummer() {
-  const f = $('fnummer'), ny = Grav.formater(f.value);
+function lesNummer(e) {
+  const f = $('fnummer');
+  // Bare når man skriver på slutten, ellers blir det umulig å slette og rette
+  if (e?.inputType === 'insertText' && f.selectionStart === f.value.length) f.value = Grav.underveis(f.value);
+  const ny = Grav.formater(f.value);
   if (ny !== f.value && f.selectionStart === f.value.length) f.value = ny;
   const d = Grav.deler(ny), v = $('fgravlund');
   if (!d) { $('nrstatus').textContent = ''; return; }
@@ -218,7 +221,7 @@ $('fnummer').addEventListener('input', lesNummer);
 $('fgravlund').addEventListener('change', lesNummer);
 $('fnummer').addEventListener('paste', e => {
   const t = e.clipboardData.getData('text');
-  if (t.trim().includes('\n')) { e.preventDefault(); brukTekst(t); }
+  if (Grav.lesTekst(t, gravlunder).nummer) { e.preventDefault(); brukTekst(t); }
 });
 $('limknapp').addEventListener('click', async () => {
   try { brukTekst(await navigator.clipboard.readText()); }
