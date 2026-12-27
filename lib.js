@@ -32,11 +32,12 @@
     return m ? m.slice(1).join('.') : s;
   }
 
-  // Setter inn punktum mens man taster: 22053 → 22.053. (bokstaver i nummeret røres ikke)
+  // Setter inn punktum mens man taster: 220530 → 22.053.0
+  // Punktumet kommer først med neste siffer, så felt som 032B også kan skrives.
   function underveis(s) {
     if (!/^[\d.]+$/.test(s)) return s;
     const n = s.replace(/\./g, '').slice(0, 10);
-    return [[0, 2], [2, 5], [5, 7], [7, 10]].map(([a, b]) => n.slice(a, b) + (n.length >= b && b < 10 ? '.' : '')).join('');
+    return [[0, 2], [2, 5], [5, 7], [7, 10]].map(([a, b]) => n.slice(a, b)).filter(Boolean).join('.');
   }
 
   // Gravplassnumre vi vet sikkert. Resten læres av graver brukeren har lagret.
