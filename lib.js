@@ -100,10 +100,28 @@
     const s = v => typeof v === 'string' ? v.slice(0, 2000) : '';
     return liste.filter(g => g && s(g.navn) && s(g.id) && gravlunder.some(x => x.id === g.gravlund)).map(g => ({
       id: s(g.id), navn: s(g.navn), datoer: s(g.datoer), gravlund: g.gravlund, nummer: s(g.nummer), med: s(g.med), notat: s(g.notat),
-      pos: gyldigPos(g.pos) ? g.pos : null, noyaktighet: Number.isFinite(g.noyaktighet) ? g.noyaktighet : null
+      pos: gyldigPos(g.pos) ? g.pos : null, noyaktighet: Number.isFinite(g.noyaktighet) ? g.noyaktighet : null,
+      endret: Number.isFinite(g.endret) && g.endret > 0 ? g.endret : 1
     }));
   }
 
-  const api = { avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
+  // Slår sammen det som ligger på enheten med det som ligger i skyen. Siste endring vinner.
+  // «slettet» er { id: tidspunkt }, så en sletting på én enhet også når de andre.
+  function flett(graver, slettet, sky, gravlunder) {
+    const her = new Map(graver.map(g => [g.id, g])), vekk = { ...slettet }, opp = [], sett = new Set();
+    for (const s of sky) {
+      sett.add(s.id);
+      const lokalt = her.get(s.id), tid = Math.max(lokalt?.endret || 0, vekk[s.id] || 0);
+      if (s.endret > tid) {
+        if (s.slettet) { her.delete(s.id); vekk[s.id] = s.endret; }
+        else { const [ny] = vask([s], gravlunder); if (ny) { her.set(s.id, ny); delete vekk[s.id]; } }
+      } else if (s.endret < tid) opp.push(s.id);
+    }
+    for (const id of [...her.keys(), ...Object.keys(vekk)]) if (!sett.has(id)) opp.push(id);
+    const poster = [...new Set(opp)].map(id => her.has(id) ? { ...her.get(id), slettet: false } : { id, endret: vekk[id], slettet: true });
+    return { graver: [...her.values()], slettet: vekk, opp: poster };
+  }
+
+  const api = { flett, avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
   if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
 })(this);

@@ -1,7 +1,11 @@
 # Gravkart Oslo
 
 Privat hobbyprosjekt. Finn veien til en grav i Oslo med kart og GPS.
-Graver du legger inn, lagres bare i din egen nettleser.
+Uten innlogging lagres gravene bare i din egen nettleser. Med innlogging lagres de
+også i Google Firebase, der bare eieren av kontoen kan lese dem.
+
+Verdiene i `firebase.json` er offentlige av natur: de peker ut prosjektet, men gir
+ikke tilgang. Tilgangen styres av innlogging og regler hos Firebase.
 
 Kjør lokalt: `python3 -m http.server 8741`
 
@@ -10,3 +14,4 @@ Kjør lokalt: `python3 -m http.server 8741`
 - Kart: OpenStreetMap og Kartverket (CC BY 4.0)
 - Feltnumre: omtrentlige posisjoner lest av fra Oslo kommunes feltkart
 - Leaflet 1.9.4, BSD-2-Clause (se `leaflet/LICENSE`)
+- Firebase JS SDK 13.5.1, Apache-2.0 (bygd inn i `sky.js`)

@@ -1,8 +1,9 @@
 'use strict';
-const VERSJON = '1.2.1', VERSJONSDATO = '27.12.2026 kl. 13:51';
+const VERSJON = '1.3.0', VERSJONSDATO = '28.12.2026 kl. 09:30';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
+let slettet = {}, eier = null, sky = null, bruker = null; // synk
 let min = null, vakt = null, kompass = null, flytter = false;
 
 function el(tag, egenskaper, ...barn) {
@@ -46,11 +47,12 @@ function tegnGraver() {
 
 /* ---------- Lagring ---------- */
 function lagre() {
-  try { localStorage.setItem(NOKKEL, JSON.stringify(graver)); return true; }
+  planleggSynk();
+  try { localStorage.setItem(NOKKEL, JSON.stringify(graver)); localStorage.setItem('gravkart-synk', JSON.stringify({ slettet, eier })); return true; }
   catch { $('kopistatus').textContent = 'Nettleseren lot meg ikke lagre. Last ned en kopi.'; return false; }
 }
 function settPos(g, pos, noyaktighet) {
-  g.pos = pos; g.noyaktighet = noyaktighet; flytter = false;
+  g.pos = pos; g.noyaktighet = noyaktighet; g.endret = Date.now(); flytter = false;
   lagre(); tegnAlt();
 }
 
@@ -124,7 +126,7 @@ function velg(id) {
 }
 function slett(g) {
   if (!confirm(`Slette ${g.navn} fra listen?`)) return;
-  graver = graver.filter(x => x !== g); valgtId = null; lagre(); tegnAlt(); $('panel').focus();
+  graver = graver.filter(x => x !== g); slettet[g.id] = Date.now(); valgtId = null; lagre(); tegnAlt(); $('panel').focus();
 }
 kart.on('click', e => {
   const g = graver.find(x => x.id === valgtId);
@@ -238,6 +240,7 @@ $('skjema').addEventListener('submit', e => {
   let g = redigerer;
   if (g) { if (g.gravlund !== data.gravlund) { g.pos = null; g.noyaktighet = null; } Object.assign(g, data); }
   else { g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), pos: null, noyaktighet: null, ...data }; graver.push(g); }
+  g.endret = Date.now();
   lagre(); $('dialog').close(); velg(g.id);
 });
 
@@ -251,11 +254,100 @@ $('import').addEventListener('change', async e => {
   try {
     const inn = Grav.vask(JSON.parse(await fil.text()), gravlunder), kjente = new Set(graver.map(g => g.id));
     const nye = inn.filter(g => !kjente.has(g.id));
+    for (const g of nye) if (slettet[g.id]) { delete slettet[g.id]; g.endret = Date.now(); } // hentet tilbake med vilje
     graver.push(...nye); lagre(); tegnAlt();
     $('kopistatus').textContent = `Hentet inn ${nye.length} nye graver. ${inn.length - nye.length} fantes fra før.`;
   } catch { $('kopistatus').textContent = 'Filen kunne ikke leses som en kopi fra Gravkart.'; }
   e.target.value = '';
 });
+
+/* ---------- Innlogging og synk ---------- */
+let synker = false, igjen = false, synkur = null;
+const synkSi = t => { $('synkstatus').textContent = t; };
+function planleggSynk() { if (bruker) { clearTimeout(synkur); synkur = setTimeout(synk, 1500); } }
+async function synk() {
+  if (!bruker) return;
+  if (synker) { igjen = true; return; }
+  synker = true; clearTimeout(synkur);
+  const hvem = bruker;
+  try {
+    const fra = await sky.hent(hvem.id);
+    if (bruker !== hvem) return;
+    const for_ = JSON.stringify(graver), r = Grav.flett(graver, slettet, fra, gravlunder);
+    if (JSON.stringify(r.graver) !== for_) {
+      // Behold objektene som finnes, så et åpent skjema fortsatt peker på riktig grav
+      const gamle = new Map(graver.map(g => [g.id, g]));
+      graver = r.graver.map(g => gamle.has(g.id) ? Object.assign(gamle.get(g.id), g) : g);
+      if (redigerer && !graver.includes(redigerer)) redigerer = null;
+      if (!graver.some(g => g.id === valgtId)) valgtId = null;
+      const iKortet = $('valgt').contains(document.activeElement), iListen = $('graver').contains(document.activeElement);
+      tegnAlt();
+      if (iKortet || iListen) (iKortet && valgtId ? $('vnavn') : $('panel')).focus({ preventScroll: true });
+    }
+    slettet = r.slettet;
+    lagre(); clearTimeout(synkur);
+    if (r.opp.length) await sky.lagre(hvem.id, r.opp);
+    if (bruker === hvem) synkSi(`Logget inn som ${hvem.epost}. Synket kl. ${new Date().toLocaleTimeString('nb', { hour: '2-digit', minute: '2-digit' })}.`);
+  } catch {
+    if (bruker === hvem) synkSi(navigator.onLine ? `Logget inn som ${hvem.epost}. Synken feilet. Gravene er trygge på denne enheten.` : 'Uten nett. Endringene synkes når du er på nett igjen.');
+  } finally {
+    synker = false;
+    if (igjen) { igjen = false; planleggSynk(); }
+  }
+}
+function brukerEndret(b) {
+  if (b && eier && eier !== b.id && graver.length) {
+    // En annen konto har brukt enheten: ikke bland gravene deres
+    if (!confirm('Gravene på denne enheten hører til en annen konto. Fjerne dem herfra og hente dine?')) { sky.loggUt(); return; }
+    graver = []; slettet = {}; valgtId = null;
+  } else if (b && eier && eier !== b.id) slettet = {};
+  bruker = b;
+  if (b) { eier = b.id; lagre(); }
+  $('innut').textContent = b ? 'Logg ut' : 'Logg inn'; $('synknaa').hidden = !b;
+  synkSi(b ? `Logget inn som ${b.epost}. Synker …` : 'Ikke logget inn. Gravene ligger bare på denne enheten.');
+  tegnAlt();
+  if (b) synk();
+}
+async function loggUt() {
+  if (!confirm('Logge ut? Gravene fjernes fra denne enheten, men ligger fortsatt på kontoen din.')) return;
+  // Fjern bare når alt beviselig er lagret i skyen
+  try {
+    const hvem = bruker, r = Grav.flett(graver, slettet, await sky.hent(hvem.id), gravlunder);
+    if (r.opp.length) await sky.lagre(hvem.id, r.opp);
+  } catch { synkSi('Fikk ikke synket, så du er fortsatt logget inn. Prøv igjen når du er på nett.'); return; }
+  clearTimeout(synkur); await sky.loggUt();
+  graver = []; slettet = {}; eier = null; valgtId = null; lagre(); tegnAlt();
+}
+const FEIL = {
+  'auth/invalid-credential': 'Feil e-post eller passord.', 'auth/wrong-password': 'Feil e-post eller passord.', 'auth/user-not-found': 'Feil e-post eller passord.', 'auth/invalid-email': 'E-postadressen er ikke gyldig.',
+  'auth/too-many-requests': 'For mange forsøk. Vent litt og prøv igjen.', 'auth/network-request-failed': 'Får ikke kontakt. Sjekk nettet.',
+  'auth/user-disabled': 'Kontoen er stengt.'
+};
+const feilTekst = f => FEIL[f.code] || 'Det gikk ikke. Prøv igjen.';
+$('innut').addEventListener('click', () => { if (bruker) loggUt(); else { $('ifeil').textContent = ''; $('innlogging').showModal(); } });
+$('synknaa').addEventListener('click', () => { synkSi('Synker …'); synk(); });
+$('iavbryt').addEventListener('click', () => $('innlogging').close());
+$('innlogging').addEventListener('close', () => { $('ipassord').value = ''; });
+$('iskjema').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!$('iepost').value.trim() || !$('ipassord').value) { $('ifeil').textContent = 'Fyll ut e-post og passord.'; return; }
+  try { await sky.loggInn($('iepost').value.trim(), $('ipassord').value); $('innlogging').close(); }
+  catch (f) { $('ifeil').textContent = feilTekst(f); }
+});
+$('glemt').addEventListener('click', async () => {
+  if (!$('iepost').value.trim()) { $('ifeil').textContent = 'Skriv e-postadressen først.'; $('iepost').focus(); return; }
+  try { await sky.glemt($('iepost').value.trim()); $('ifeil').textContent = 'Finnes kontoen, får du en e-post med lenke til nytt passord.'; }
+  catch (f) { $('ifeil').textContent = feilTekst(f); }
+});
+addEventListener('online', planleggSynk);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') planleggSynk(); });
+async function startSky() {
+  const r = await fetch('firebase.json'), konfig = r.ok ? await r.json() : null;
+  if (!konfig?.apiKey) return; // ikke satt opp: appen virker som før
+  await new Promise((ok, feil) => document.body.append(Object.assign(document.createElement('script'), { src: 'sky.js', onload: ok, onerror: feil })));
+  $('synk').hidden = false; synkSi('Sjekker innlogging …');
+  sky = Sky.start(konfig, brukerEndret);
+}
 
 /* ---------- Start ---------- */
 $('versjon').textContent = `Gravkart v${VERSJON} · ${VERSJONSDATO}`;
@@ -264,11 +356,13 @@ $('versjon').textContent = `Gravkart v${VERSJON} · ${VERSJONSDATO}`;
     [gravlunder, feltdata] = await Promise.all(['gravlunder.json', 'felt.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); }));
   } catch { $('gpsstatus').textContent = 'Fikk ikke lastet gravlundene. Last siden på nytt.'; return; }
   try { graver = Grav.vask(JSON.parse(localStorage.getItem(NOKKEL) || '[]'), gravlunder); } catch { graver = []; }
+  try { const s = JSON.parse(localStorage.getItem('gravkart-synk')); if (s) { slettet = s.slettet || {}; eier = s.eier || null; } } catch { /* tom synkstatus */ }
   $('fgravlund').append(el('option', { value: '' }, 'Velg gravlund'), ...gravlunder.map(g => el('option', { value: g.id }, g.navn)));
   for (const g of gravlunder) L.polygon(g.omriss.map(r => [r]), { color: '#2f4a3c', weight: 2, fillOpacity: .06, interactive: false }).addTo(lagGravlund);
   for (const felter of Object.values(feltdata)) for (const [nr, pos] of Object.entries(felter)) {
     L.marker(pos, { icon: L.divIcon({ className: 'feltnr', html: el('span', {}, nr), iconSize: [40, 20] }), interactive: false, keyboard: false }).addTo(lagFelt);
   }
   tegnAlt();
+  startSky().catch(() => { $('synk').hidden = false; $('innut').hidden = true; synkSi('Synk er ikke tilgjengelig nå. Appen virker som vanlig.'); });
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

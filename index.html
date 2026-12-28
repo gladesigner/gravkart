@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cache.kartverket.no https://tile.openstreetmap.org; connect-src 'self' https://cache.kartverket.no https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cache.kartverket.no https://tile.openstreetmap.org; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://cache.kartverket.no https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2f4a3c">
 <title>Gravkart Oslo</title>
@@ -31,9 +31,14 @@
     <ul id="graver" class="liste"></ul>
     <h2>Gravlunder</h2>
     <ul id="gravlunder" class="liste"></ul>
+    <section id="synk" aria-labelledby="synktittel" hidden>
+      <h2 id="synktittel">Synk mellom enheter</h2>
+      <p id="synkstatus" role="status"></p>
+      <div class="knapper"><button id="innut">Logg inn</button><button id="synknaa" hidden>Synk nå</button></div>
+    </section>
     <details>
       <summary>Sikkerhetskopi</summary>
-      <p>Gravene lagres bare i denne nettleseren. Ta en kopi hvis du vil flytte dem til en annen enhet.</p>
+      <p>Uten innlogging lagres gravene bare i denne nettleseren. En kopi kan hentes inn på en annen enhet.</p>
       <div class="knapper">
         <button id="eksport">Last ned kopi</button>
         <label class="knapp">Hent inn kopi<input id="import" type="file" accept="application/json,.json"></label>
@@ -62,6 +67,16 @@
     <label for="fnotat">Notat</label><textarea id="fnotat" rows="2"></textarea>
     <p id="feil" role="alert"></p>
     <div class="knapper"><button type="submit" class="primaer">Lagre</button><button type="button" id="avbryt">Avbryt</button></div>
+  </form>
+</dialog>
+<dialog id="innlogging" aria-labelledby="ititt">
+  <form id="iskjema" novalidate>
+    <h2 id="ititt">Logg inn</h2>
+    <p>Da får du de samme gravene på mobil og PC. Gravene lagres hos Google Firebase, og bare du kan lese dem.</p>
+    <label for="iepost">E-post</label><input id="iepost" type="email" autocomplete="username" required>
+    <label for="ipassord">Passord</label><input id="ipassord" type="password" autocomplete="current-password" required>
+    <p id="ifeil" role="alert"></p>
+    <div class="knapper"><button type="submit" class="primaer">Logg inn</button><button type="button" id="glemt">Glemt passord</button><button type="button" id="iavbryt">Avbryt</button></div>
   </form>
 </dialog>
 <script src="leaflet/leaflet.js"></script>
