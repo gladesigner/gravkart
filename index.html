@@ -29,6 +29,7 @@
     <div id="valgt" hidden></div>
     <h2>Mine graver</h2>
     <ul id="graver" class="liste"></ul>
+    <div class="knapper"><button id="nyuten">Legg til uten gravnummer</button></div>
     <h2>Gravlunder</h2>
     <div id="gravlunder"></div>
     <section id="synk" aria-labelledby="synktittel" hidden>
@@ -55,16 +56,25 @@
 <dialog id="dialog" aria-labelledby="dtittel">
   <form id="skjema" novalidate>
     <h2 id="dtittel">Legg til grav</h2>
-    <p id="limdel"><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a> og skriv inn gravnummeret derfra. Gravsøk for de andre kommunene står i listen over gravlunder.</p>
+    <div id="nrdel">
+    <div id="limdel"><p><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a> og skriv inn gravnummeret derfra. Gravsøk for de andre kommunene står i listen over gravlunder.</p>
+    <button type="button" id="utennr">Står den ikke der? Legg til uten gravnummer</button></div>
     <label for="fnummer">Gravnummer</label>
     <div class="medknapp"><input id="fnummer" inputmode="numeric" autocomplete="off" aria-describedby="nrhjelp nrstatus"><button type="button" id="limknapp">Lim inn</button></div>
     <p id="nrhjelp" class="hjelp">Tast sifrene, eller kopier fra grav.no. Kopierer du fra navnet og ned, kommer navn og datoer også med.</p>
     <p id="nrstatus" role="status"></p>
+    </div>
     <label for="fgravlund">Gravlund</label><select id="fgravlund" required></select>
-    <label for="fnavn">Navn (kan stå tomt)</label><input id="fnavn" autocomplete="off">
+    <label for="fnavn" id="navnetikett">Navn (kan stå tomt)</label><input id="fnavn" autocomplete="off">
     <label for="fdatoer">Født og død</label><input id="fdatoer" autocomplete="off">
     <label for="fmed">Gravlagt med</label><textarea id="fmed" rows="2"></textarea>
     <label for="fnotat">Notat</label><textarea id="fnotat" rows="2"></textarea>
+    <fieldset id="stedsvalg" hidden>
+      <legend>Hvor er graven?</legend>
+      <label class="valg"><input type="radio" name="sted" value="kart" checked> Jeg viser det i kartet</label>
+      <label class="valg"><input type="radio" name="sted" value="her"> Jeg står ved graven nå</label>
+      <label class="valg"><input type="radio" name="sted" value="senere"> Jeg legger det inn senere</label>
+    </fieldset>
     <p id="feil" role="alert"></p>
     <div class="knapper"><button type="submit" class="primaer">Lagre</button><button type="button" id="avbryt">Avbryt</button></div>
   </form>
