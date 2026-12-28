@@ -1,6 +1,6 @@
-# Gravkart Oslo
+# Gravkart
 
-Privat hobbyprosjekt. Finn veien til en grav i Oslo med kart og GPS.
+Privat hobbyprosjekt. Finn veien til en grav i Oslo, Bergen, Lørenskog, Namsos eller Tysnes med kart og GPS.
 Uten innlogging lagres gravene bare i din egen nettleser. Med innlogging lagres de
 også i Google Firebase, der bare eieren av kontoen kan lese dem.
 

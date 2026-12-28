@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cache.kartverket.no https://tile.openstreetmap.org; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://cache.kartverket.no https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2f4a3c">
-<title>Gravkart Oslo</title>
+<title>Gravkart</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="ikon-180.png">
@@ -16,7 +16,7 @@
 <body>
 <a class="hopp" href="#panel">Hopp til gravlisten</a>
 <header>
-  <h1>Gravkart Oslo</h1>
+  <h1>Gravkart</h1>
   <button id="ny" class="primaer">Legg til grav</button>
 </header>
 <main>
@@ -30,7 +30,7 @@
     <h2>Mine graver</h2>
     <ul id="graver" class="liste"></ul>
     <h2>Gravlunder</h2>
-    <ul id="gravlunder" class="liste"></ul>
+    <div id="gravlunder"></div>
     <section id="synk" aria-labelledby="synktittel" hidden>
       <h2 id="synktittel">Synk mellom enheter</h2>
       <p id="synkstatus" role="status"></p>
@@ -49,13 +49,13 @@
 </main>
 <footer>
   <span id="versjon"></span>
-  <span>Kart: © Kartverket og <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-bidragsytere</a>. Feltnumre: etter Oslo kommunes feltkart</span>
+  <span>Kart: © Kartverket og <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-bidragsytere</a>. Feltnumre i Oslo: etter kommunens feltkart</span>
 </footer>
 
 <dialog id="dialog" aria-labelledby="dtittel">
   <form id="skjema" novalidate>
     <h2 id="dtittel">Legg til grav</h2>
-    <p id="limdel"><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a> og skriv inn gravnummeret derfra.</p>
+    <p id="limdel"><a href="https://grav.no/" target="_blank" rel="noopener noreferrer">Finn graven på grav.no (ny fane)</a> og skriv inn gravnummeret derfra. Gravsøk for de andre kommunene står i listen over gravlunder.</p>
     <label for="fnummer">Gravnummer</label>
     <div class="medknapp"><input id="fnummer" inputmode="numeric" autocomplete="off" aria-describedby="nrhjelp nrstatus"><button type="button" id="limknapp">Lim inn</button></div>
     <p id="nrhjelp" class="hjelp">Tast sifrene, eller kopier fra grav.no. Kopierer du fra navnet og ned, kommer navn og datoer også med.</p>

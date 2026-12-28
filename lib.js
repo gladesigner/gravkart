@@ -50,6 +50,8 @@
     return like.size === 1 ? [...like][0] : '';
   }
   const felt = nummer => deler(nummer)?.felt || '';
+  // Bare Oslos nummer er forklart av kommunen. Andre steder vises nummeret slik det er.
+  const iOslo = g => !g?.kommune || g.kommune === 'Oslo';
 
   const norm = s => (s || '').toLowerCase().replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -72,7 +74,8 @@
     const d = l.findIndex(s => /^\d{2}\.\d{2}\.\d{4}\s*[-–]\s*\d{2}\.\d{2}\.\d{4}/.test(s));
     if (d > 0) { ut.navn = l[d - 1]; ut.datoer = l[d]; }
     const plass = norm(etter('gravplass').join(' '));
-    const g = gravlunder.filter(x => plass.startsWith(norm(x.navn)));
+    const like = gravlunder.filter(x => plass.startsWith(norm(x.navn))), lengst = Math.max(0, ...like.map(x => x.navn.length));
+    const g = like.filter(x => x.navn.length === lengst);
     if (g.length === 1) ut.gravlund = g[0].id;
     ut.nummer = etter('gravnummer')[0] || (/\b\d{2}\.\d{3}[A-Za-z]?\.\d{2}\.\d{3}\b/.exec(tekst || '') || [''])[0] || (l.length === 1 && deler(formater(l[0])) ? formater(l[0]) : '');
     ut.med = etter('gravlagt med').join(', ');
@@ -82,7 +85,7 @@
   // Beste kjente mål for en grav, og hvor nøyaktig det er.
   function maal(grav, graver, gravlunder, feltdata) {
     if (grav.pos) return { pos: grav.pos, type: 'grav' };
-    const f = felt(grav.nummer), g = gravlunder.find(x => x.id === grav.gravlund);
+    const g = gravlunder.find(x => x.id === grav.gravlund), f = iOslo(g) ? felt(grav.nummer) : '';
     if (f) {
       const kjent = (feltdata[grav.gravlund] || {})[f];
       if (kjent) return { pos: kjent, type: 'felt' };
@@ -203,6 +206,6 @@
     return linje[linje.length - 1];
   }
 
-  const api = { nett, rute, framover, flett, avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
+  const api = { iOslo, nett, rute, framover, flett, avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
   if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
 })(this);

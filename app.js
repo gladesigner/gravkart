@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.4.0', VERSJONSDATO = '28.12.2026 kl. 09:40';
+const VERSJON = '1.5.0', VERSJONSDATO = '28.12.2026 kl. 10:25';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -75,25 +75,50 @@ function settPos(g, pos, noyaktighet) {
 
 /* ---------- Lister ---------- */
 const lund = id => gravlunder.find(g => g.id === id);
+const kommuner = () => [...new Set(gravlunder.map(g => g.kommune))];
+const sidetekst = g => Grav.iOslo(g) ? 'Feltkart' : g.utenKart ? 'Om plassen' : 'Oversiktskart';
+const apneKommuner = {};
+const GRAVSOK = {
+  Oslo: ['https://grav.no/search?kom=0301', 'Søk etter gravlagte på grav.no'],
+  Bergen: ['https://bergen.gravplassmyndighet.no/gravarkiv/gravsok', 'Søk etter gravlagte i Bergen'],
+  'Lørenskog': ['https://grav.no/search?kom=3222', 'Søk etter gravlagte på grav.no'],
+  // Fant ikke eget gravsøk for disse to
+  Namsos: ['https://www.slektogdata.no/gravminner', 'Søk i Slekt og Datas gravminner'],
+  Tysnes: ['https://www.slektogdata.no/gravminner', 'Søk i Slekt og Datas gravminner']
+};
 const TYPE = {
   grav: 'Nøyaktig plass er lagret.',
   felt: 'Viser omtrent midt i feltet, ikke selve graven. Finn raden og graven derfra.',
   nabo: 'Viser omtrent hvor feltet er, ut fra en annen grav du har lagret der.',
-  gravlund: 'Viser bare midten av gravlunden. Bruk feltkartet for å finne feltet.'
+  gravlund: 'Viser bare midten av gravlunden, ikke hvor graven er. Trykk «Jeg står ved graven» når du har funnet den.'
 };
 
 function tegnLister() {
   $('graver').replaceChildren(...(graver.length ? graver.map(g => {
-    const m = Grav.maal(g, graver, gravlunder, feltdata), f = Grav.felt(g.nummer);
+    const m = Grav.maal(g, graver, gravlunder, feltdata), l = lund(g.gravlund), f = Grav.iOslo(l) && Grav.felt(g.nummer);
     return el('li', {}, el('button', { class: 'rad', onclick: () => velg(g.id), 'aria-current': String(g.id === valgtId) },
       el('strong', {}, g.navn),
-      el('span', {}, [lund(g.gravlund).navn, f && 'felt ' + f, min && m && Grav.meter(Grav.avstand(min.pos, m.pos))].filter(Boolean).join(' · '))));
+      el('span', {}, [l.navn, !Grav.iOslo(l) && l.kommune, f && 'felt ' + f, min && m && Grav.meter(Grav.avstand(min.pos, m.pos))].filter(Boolean).join(' · '))));
   }) : [el('li', { class: 'tom' }, 'Ingen graver ennå. Trykk «Legg til grav».')]));
-  const l = gravlunder.map(g => ({ g, d: min ? Grav.avstand(min.pos, g.midt) : null }));
-  if (min) l.sort((a, b) => a.d - b.d);
-  $('gravlunder').replaceChildren(...l.map(({ g, d }) => el('li', { class: 'lund' },
-    el('button', { class: 'rad', onclick: () => visGravlund(g) }, el('strong', {}, g.navn), d === null ? '' : el('span', {}, Grav.meter(d))),
-    el('a', { href: g.side, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Feltkart for ' + g.navn + ' hos Oslo kommune (ny fane)' }, 'Feltkart'))));
+  // Én gruppe per kommune. Med GPS kommer den nærmeste først.
+  const grupper = kommuner().map(k => {
+    const l = gravlunder.filter(g => g.kommune === k).map(g => ({ g, d: min ? Grav.avstand(min.pos, g.midt) : null }));
+    if (min) l.sort((a, b) => a.d - b.d);
+    return { k, l };
+  });
+  if (min) grupper.sort((a, b) => a.l[0].d - b.l[0].d);
+  const apen = k => apneKommuner[k] ?? k === grupper[0].k;
+  $('gravlunder').replaceChildren(...grupper.map(({ k, l }) => {
+    const [url, tekst] = GRAVSOK[k];
+    const d = el('details', {}, el('summary', {}, `${k} (${l.length})`),
+      el('p', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, tekst + ' (ny fane)')),
+      el('ul', { class: 'liste' }, ...l.map(({ g, d }) => el('li', { class: 'lund' },
+        el('button', { class: 'rad', onclick: () => visGravlund(g) }, el('strong', {}, g.navn), d === null ? '' : el('span', {}, Grav.meter(d))),
+        g.side ? el('a', { href: g.side, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${sidetekst(g)} for ${g.navn} (ny fane)` }, sidetekst(g)) : ''))));
+    d.open = apen(k);
+    d.firstChild.addEventListener('click', () => { apneKommuner[k] = !d.open; });
+    return d;
+  }));
 }
 
 function visGravlund(g) { kart.fitBounds(L.latLngBounds(g.omriss.flat()), { padding: [20, 20] }); $('kart').scrollIntoView({ block: 'nearest' }); }
@@ -112,24 +137,24 @@ function tegnVei() {
   pil.style.transform = `rotate(${r - (kompass ?? 0)}deg)`;
   const fremme = d <= Math.max(8, min.noyaktighet);
   vei.replaceChildren(pil, el('span', {}, el('strong', {}, fremme ? 'Du er omtrent fremme' : tekst),
-    el('small', {}, rute ? 'Heltrukken strek følger stiene, stiplet er utenfor sti. ' : 'Luftlinje. Rute langs stiene vises når du er ved gravlunden. ', kompass === null ? 'Pila regner med at toppen av skjermen peker mot nord.' : 'Pila følger kompasset.')));
+    el('small', {}, rute ? 'Heltrukken strek følger stiene, stiplet er utenfor sti. ' : veidata[g.gravlund] ? 'Luftlinje. Rute langs stiene vises når du er ved gravlunden. ' : 'Luftlinje. Stiene på denne gravlunden er ikke lagt inn. ', kompass === null ? 'Pila regner med at toppen av skjermen peker mot nord.' : 'Pila følger kompasset.')));
 }
 
 function tegnValgt() {
   const boks = $('valgt'), g = graver.find(x => x.id === valgtId);
   boks.hidden = !g;
   if (!g) { boks.replaceChildren(); return; }
-  const m = Grav.maal(g, graver, gravlunder, feltdata), d = Grav.deler(g.nummer), f = d?.felt, l = lund(g.gravlund);
+  const m = Grav.maal(g, graver, gravlunder, feltdata), l = lund(g.gravlund), d = Grav.iOslo(l) ? Grav.deler(g.nummer) : null, f = d?.felt;
   const rad = (k, v) => v ? [el('dt', {}, k), el('dd', {}, v)] : [];
   boks.replaceChildren(
     el('h2', { id: 'vnavn', tabindex: '-1' }, g.navn),
     el('div', { id: 'vei' }),
     el('p', { class: 'hjelp' }, TYPE[m.type] + (m.type === 'grav' && g.noyaktighet ? ` GPS-en var nøyaktig på ca. ${Math.round(g.noyaktighet)} m.` : '')),
-    el('dl', {}, ...rad('Født og død', g.datoer), ...rad('Gravlund', l.navn), ...rad('Felt', f), ...rad('Rad', d?.rad), ...rad('Grav i raden', d?.grav), ...rad('Gravnummer', g.nummer), ...rad('Gravlagt med', g.med), ...rad('Notat', g.notat)),
+    el('dl', {}, ...rad('Født og død', g.datoer), ...rad('Gravlund', l.navn), ...rad('Kommune', l.kommune), ...rad('Felt', f), ...rad('Rad', d?.rad), ...rad('Grav i raden', d?.grav), ...rad('Gravnummer', g.nummer), ...rad('Gravlagt med', g.med), ...rad('Notat', g.notat)),
     el('div', { class: 'knapper' },
       el('button', { class: 'primaer', onclick: lagreHer }, 'Jeg står ved graven'),
       el('button', { onclick: () => { flytter = !flytter; tegnAlt(); kart.setView(m.pos, 19); }, 'aria-pressed': String(flytter) }, flytter ? 'Trykk i kartet der graven er' : 'Plasser i kartet'),
-      el('a', { class: 'knapp', href: l.side, target: '_blank', rel: 'noopener noreferrer' }, 'Feltkart (ny fane)'),
+      l.side ? el('a', { class: 'knapp', href: l.side, target: '_blank', rel: 'noopener noreferrer' }, sidetekst(l) + ' (ny fane)') : '',
       el('a', { class: 'knapp', href: `https://www.google.com/maps/dir/?api=1&destination=${m.pos.join(',')}`, target: '_blank', rel: 'noopener noreferrer' }, 'Reisevei i Google Maps (ny fane)'),
       el('button', { onclick: () => apne(g) }, 'Endre'),
       g.pos ? el('button', { onclick: () => settPos(g, null, null) }, 'Fjern lagret plass') : '',
@@ -174,7 +199,7 @@ function startGps() {
     L.circle(min.pos, { radius: min.noyaktighet, weight: 1, color: '#1b5fa8', fillOpacity: .12, interactive: false }).addTo(lagMeg);
     L.marker(min.pos, { icon: ikon('meg', 18), interactive: false, keyboard: false, alt: 'Du er her' }).addTo(lagMeg);
     // Listene tegnes bare om når fokus ikke står i dem, så tastaturbrukere ikke mister plassen
-    if (forste || !document.activeElement.closest('.liste')) tegnLister();
+    if (forste || !document.activeElement.closest('.liste, #gravlunder')) tegnLister();
     tegnVei(); tegnGraver();
     if (forste) { forste = false; if (!valgtId) kart.setView(min.pos, 15); }
   }, f => {
@@ -222,6 +247,8 @@ $('avbryt').addEventListener('click', () => $('dialog').close());
 let autoGravlund = ''; // gravlunden appen selv valgte, så brukerens eget valg ikke overstyres
 function lesNummer(e) {
   const f = $('fnummer');
+  const valgt = lund($('fgravlund').value);
+  if (valgt && !Grav.iOslo(valgt)) { $('nrstatus').textContent = ''; return; } // nummeret står slik det er skrevet
   // Bare når man skriver på slutten, ellers blir det umulig å slette og rette
   if (e?.inputType === 'insertText' && f.selectionStart === f.value.length) f.value = Grav.underveis(f.value);
   const ny = Grav.formater(f.value);
@@ -256,7 +283,7 @@ $('skjema').addEventListener('submit', e => {
   const v = k => $('f' + k).value.trim();
   if (!v('gravlund') || !(v('nummer') || v('navn'))) { $('feil').textContent = v('gravlund') ? 'Fyll ut gravnummer eller navn.' : 'Velg gravlund.'; $(v('gravlund') ? 'fnummer' : 'fgravlund').focus(); return; }
   const data = Object.fromEntries(['navn', 'datoer', 'gravlund', 'nummer', 'med', 'notat'].map(k => [k, v(k)]));
-  data.nummer = Grav.formater(data.nummer);
+  if (Grav.iOslo(lund(data.gravlund))) data.nummer = Grav.formater(data.nummer);
   if (!data.navn) data.navn = 'Grav ' + data.nummer;
   let g = redigerer;
   if (g) { if (g.gravlund !== data.gravlund) { g.pos = null; g.noyaktighet = null; } Object.assign(g, data); }
@@ -380,7 +407,7 @@ $('versjon').textContent = `Gravkart v${VERSJON} · ${VERSJONSDATO}`;
   fetch('veier.json').then(r => r.ok ? r.json() : {}).then(d => { veidata = d; if (min) { tegnVei(); tegnGraver(); } }).catch(() => { veidata = {}; });
   try { graver = Grav.vask(JSON.parse(localStorage.getItem(NOKKEL) || '[]'), gravlunder); } catch { graver = []; }
   try { const s = JSON.parse(localStorage.getItem('gravkart-synk')); if (s) { slettet = s.slettet || {}; eier = s.eier || null; } } catch { /* tom synkstatus */ }
-  $('fgravlund').append(el('option', { value: '' }, 'Velg gravlund'), ...gravlunder.map(g => el('option', { value: g.id }, g.navn)));
+  $('fgravlund').append(el('option', { value: '' }, 'Velg gravlund'), ...kommuner().map(k => el('optgroup', { label: k }, ...gravlunder.filter(g => g.kommune === k).map(g => el('option', { value: g.id }, g.navn)))));
   for (const g of gravlunder) L.polygon(g.omriss.map(r => [r]), { color: '#2f4a3c', weight: 2, fillOpacity: .06, interactive: false }).addTo(lagGravlund);
   for (const felter of Object.values(feltdata)) for (const [nr, pos] of Object.entries(felter)) {
     L.marker(pos, { icon: L.divIcon({ className: 'feltnr', html: el('span', {}, nr), iconSize: [40, 20] }), interactive: false, keyboard: false }).addTo(lagFelt);

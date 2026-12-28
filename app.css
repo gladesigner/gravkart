@@ -39,3 +39,4 @@ select{appearance:none;padding-right:40px;background-repeat:no-repeat;background
 .leaflet-container{font:inherit}.leaflet-control-attribution{font-size:11px}.leaflet-control-layers{color:#1f2622;background:#fff}.leaflet-control-layers label{margin:0;font-weight:400}.leaflet-control-layers input{width:auto}
 footer{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px;font-size:.85rem;color:var(--dus);border-top:1px solid var(--kant)}
 @media (min-width:860px){main{flex-direction:row}.kartdel{flex:1;height:auto}#panel{width:420px;height:calc(100dvh - 116px);overflow:auto}}
+#gravlunder details{border-bottom:1px solid var(--kant)}#gravlunder summary{font-weight:600}#gravlunder p{margin:0 0 8px}
