@@ -37,6 +37,29 @@
       <p id="synkstatus" role="status"></p>
       <div class="knapper"><button id="innut">Logg inn</button><button id="synknaa" hidden>Synk nå</button></div>
     </section>
+    <details id="hent">
+      <summary>Hent fra grav.no med ett trykk</summary>
+      <p>Lag en knapp i nettleseren. Når du har en grav åpen på grav.no, fyller den ut skjemaet her for deg. Du lager knappen én gang.</p>
+      <h3>iPhone</h3>
+      <ol>
+        <li>Slå på Innstillinger → Apper → Snarveier → Avansert → Tillat kjøring av skript.</li>
+        <li>Trykk «Kopier kode for iPhone» her.</li>
+        <li>Lag en ny snarvei i appen Snarveier. Legg til «Kjør JavaScript på nettside», og bytt ut teksten med koden.</li>
+        <li>Legg til «Åpne URL-er» under.</li>
+        <li>Trykk ⓘ og slå på «Vis i delingsark». Kall den «Til Gravkart».</li>
+      </ol>
+      <p>Bruk: åpne graven i Safari, trykk Del og «Til Gravkart».</p>
+      <button id="kopiermobil">Kopier kode for iPhone</button>
+      <h3>PC og Mac</h3>
+      <ol>
+        <li>Trykk «Kopier kode for PC og Mac» her.</li>
+        <li>Lag et nytt bokmerke, kall det «Til Gravkart», og lim inn koden som adresse.</li>
+      </ol>
+      <p>Bruk: åpne graven og trykk på bokmerket.</p>
+      <button id="kopierpc">Kopier kode for PC og Mac</button>
+      <p id="hentstatus" role="status"></p>
+      <code id="hentkode" hidden></code>
+    </details>
     <details>
       <summary>Sikkerhetskopi</summary>
       <p>Uten innlogging lagres gravene bare i denne nettleseren. En kopi kan hentes inn på en annen enhet.</p>

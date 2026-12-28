@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.6.0', VERSJONSDATO = '28.12.2026 kl. 10:29';
+const VERSJON = '1.7.0', VERSJONSDATO = '28.12.2026 kl. 15:15';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -329,6 +329,26 @@ $('skjema').addEventListener('submit', e => {
   if (sted === 'her') lagreHer(); else if (sted === 'kart') plasserIKart(g, true);
 });
 
+/* ---------- Grav sendt fra en knapp i nettleseren ---------- */
+// Teksten ligger etter # i adressen og sendes derfor aldri til en server. Skjemaet fylles bare ut, brukeren lagrer selv.
+const MOTTAK = 'https://gladesigner.github.io/gravkart/#lim=';
+const SENDT = `'${MOTTAK}'+encodeURIComponent(document.body.innerText.slice(0,6000))`;
+function taImot() {
+  if (!location.hash.startsWith('#lim=')) return;
+  let t = '';
+  try { t = decodeURIComponent(location.hash.slice(5)).slice(0, 6000); } catch { /* ødelagt adresse gir meldingen under */ }
+  history.replaceState(null, '', location.pathname + location.search); // ellers kommer skjemaet igjen ved omlasting
+  if ($('dialog').open) $('dialog').close();
+  apne(); brukTekst(t);
+}
+addEventListener('hashchange', taImot);
+for (const [id, kode] of [['kopiermobil', `completion(${SENDT})`], ['kopierpc', `javascript:void(location.href=${SENDT})`]]) {
+  $(id).addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(kode); $('hentstatus').textContent = 'Koden er kopiert.'; }
+    catch { $('hentstatus').textContent = 'Fikk ikke kopiert. Merk og kopier koden under.'; $('hentkode').textContent = kode; $('hentkode').hidden = false; }
+  });
+}
+
 /* ---------- Sikkerhetskopi ---------- */
 $('eksport').addEventListener('click', () => {
   const u = URL.createObjectURL(new Blob([JSON.stringify(graver, null, 1)], { type: 'application/json' }));
@@ -449,7 +469,7 @@ $('versjon').textContent = `Gravkart v${VERSJON} · ${VERSJONSDATO}`;
   for (const felter of Object.values(feltdata)) for (const [nr, pos] of Object.entries(felter)) {
     L.marker(pos, { icon: L.divIcon({ className: 'feltnr', html: el('span', {}, nr), iconSize: [40, 20] }), interactive: false, keyboard: false }).addTo(lagFelt);
   }
-  tegnAlt();
+  tegnAlt(); taImot();
   startSky().catch(() => { $('synk').hidden = false; $('innut').hidden = true; synkSi('Synk er ikke tilgjengelig nå. Appen virker som vanlig.'); });
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

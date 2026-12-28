@@ -45,3 +45,4 @@ fieldset{border:1px solid var(--kant);border-radius:8px;margin:16px 0 0;padding:
 label.valg{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-weight:400}.valg input{width:20px;height:20px;flex:none;accent-color:var(--gronn)}
 .kartdel.flytter::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;z-index:1;background:linear-gradient(#a3341f,#a3341f) center/3px 100% no-repeat,linear-gradient(#a3341f,#a3341f) center/100% 3px no-repeat;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
 #valgtstatus{font-weight:600}
+h3{font-size:1rem;margin:16px 0 4px}#hent ol{padding-left:22px;margin:4px 0}#hent li{margin:4px 0}#hentkode{display:block;overflow-wrap:anywhere;user-select:all}
