@@ -10,7 +10,7 @@ ikke tilgang. Tilgangen styres av innlogging og regler hos Firebase.
 Kjør lokalt: `python3 -m http.server 8741`
 
 ## Kilder
-- Omriss av gravlunder: © OpenStreetMap-bidragsytere, ODbL 1.0
+- Omriss av gravlunder og gangveier: © OpenStreetMap-bidragsytere, ODbL 1.0
 - Kart: OpenStreetMap og Kartverket (CC BY 4.0)
 - Feltnumre: omtrentlige posisjoner lest av fra Oslo kommunes feltkart
 - Leaflet 1.9.4, BSD-2-Clause (se `leaflet/LICENSE`)

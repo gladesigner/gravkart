@@ -122,6 +122,87 @@
     return { graver: [...her.values()], slettet: vekk, opp: poster };
   }
 
-  const api = { flett, avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
+  /* ---------- Rute langs stier ---------- */
+  // Pakker ut veier.json for én gravlund til et nett av kanter
+  function nett(data) {
+    const punkter = [], naboer = [], kanter = [];
+    let a = 0, b = 0;
+    for (let i = 0; i < data.p.length; i += 2) { a += data.p[i]; b += data.p[i + 1]; punkter.push([a / 1e6, b / 1e6]); naboer.push([]); }
+    for (const v of data.v) for (let i = 1; i < v.length; i++) {
+      const [f, t] = [v[i - 1], v[i]], d = avstand(punkter[f], punkter[t]);
+      naboer[f].push([t, d]); naboer[t].push([f, d]); kanter.push([f, t]);
+    }
+    return { punkter, naboer, kanter };
+  }
+
+  // Nærmeste punkt på linja a–b
+  function innpaa(p, a, b) {
+    const k = Math.cos(rad(p[0])), bx = (b[1] - a[1]) * k, by = b[0] - a[0], l = bx * bx + by * by;
+    const t = l ? Math.max(0, Math.min(1, ((p[1] - a[1]) * k * bx + (p[0] - a[0]) * by) / l)) : 0;
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
+  const UTENFOR = 4;   // en meter utenfor sti teller som fire, så ruta holder seg på stiene
+  const MAKS_TIL_STI = 120;
+  // Steder å gå inn på nettet: den nærmeste stien, og de som ligger nesten like nær
+  function innganger(n, p) {
+    const alle = n.kanter.map(([f, t]) => { const q = innpaa(p, n.punkter[f], n.punkter[t]); return { f, t, q, d: avstand(p, q) }; });
+    const best = alle.reduce((m, x) => Math.min(m, x.d), Infinity);
+    return best > MAKS_TIL_STI ? [] : alle.filter(x => x.d <= best + 25);
+  }
+
+  // Korteste vei langs stiene. Gir { linje, inn, ut, meter } der linje[0..inn] og linje[ut..] er utenfor sti, eller null.
+  function rute(n, fra, til) {
+    const start = innganger(n, fra), slutt = innganger(n, til);
+    if (!start.length || !slutt.length) return null;
+    const N = n.punkter.length, dist = new Float64Array(N).fill(Infinity), forrige = new Int32Array(N).fill(-1), via = new Array(N);
+    const haug = [];
+    const inn = (d, i) => { let k = haug.push([d, i]) - 1; while (k) { const o = (k - 1) >> 1; if (haug[o][0] <= haug[k][0]) break; [haug[o], haug[k]] = [haug[k], haug[o]]; k = o; } };
+    const ta = () => {
+      const topp = haug[0], siste = haug.pop();
+      if (haug.length) { haug[0] = siste; let k = 0; for (;;) { let m = 2 * k + 1; if (m >= haug.length) break; if (m + 1 < haug.length && haug[m + 1][0] < haug[m][0]) m++; if (haug[k][0] <= haug[m][0]) break; [haug[m], haug[k]] = [haug[k], haug[m]]; k = m; } }
+      return topp;
+    };
+    for (const s of start) for (const i of [s.f, s.t]) {
+      const d = s.d * UTENFOR + avstand(s.q, n.punkter[i]);
+      if (d < dist[i]) { dist[i] = d; via[i] = s.q; inn(d, i); }
+    }
+    while (haug.length) {
+      const [d, i] = ta();
+      if (d > dist[i]) continue;
+      for (const [j, l] of n.naboer[i]) if (d + l < dist[j]) { dist[j] = d + l; forrige[j] = i; via[j] = null; inn(d + l, j); }
+    }
+    let best = { d: Infinity };
+    for (const e of slutt) {
+      for (const i of [e.f, e.t]) { const d = dist[i] + avstand(n.punkter[i], e.q) + e.d * UTENFOR; if (d < best.d) best = { d, i, q: e.q }; }
+      // Start og mål ved samme stykke sti
+      for (const s of start) if (s.f === e.f && s.t === e.t) { const d = s.d * UTENFOR + avstand(s.q, e.q) + e.d * UTENFOR; if (d < best.d) best = { d, i: -1, q: e.q, s: s.q }; }
+    }
+    // Er graven like ved, er det enklest å gå rett bort
+    const rett = avstand(fra, til);
+    if (rett <= 40 && rett * UTENFOR < best.d) return { linje: [fra, til], inn: 1, ut: 1, meter: rett };
+    if (best.d === Infinity) return null;
+    const sti = [];
+    if (best.i < 0) sti.push(best.s);
+    else { let i = best.i; for (;;) { sti.push(n.punkter[i]); if (forrige[i] < 0) { sti.push(via[i]); break; } i = forrige[i]; } sti.reverse(); }
+    const linje = [fra, ...sti, best.q, til];
+    const meter = lengde(linje);
+    // Helt nær målet: ikke send noen rundt en omvei
+    if (rett <= 25 && rett * 1.4 < meter) return { linje: [fra, til], inn: 1, ut: 1, meter: rett };
+    return { linje, inn: 1, ut: linje.length - 2, meter };
+  }
+  const lengde = l => l.slice(1).reduce((s, p, i) => s + avstand(l[i], p), 0);
+
+  // Punktet et stykke fram på ruta, som pila skal peke mot
+  function framover(linje, meter) {
+    for (let i = 1; i < linje.length; i++) {
+      const d = avstand(linje[i - 1], linje[i]);
+      if (d >= meter && d > 0) { const t = meter / d; return [0, 1].map(k => linje[i - 1][k] + (linje[i][k] - linje[i - 1][k]) * t); }
+      meter -= d;
+    }
+    return linje[linje.length - 1];
+  }
+
+  const api = { nett, rute, framover, flett, avstand, retning, himmel, meter, deler, formater, underveis, gjenkjenn, felt, lesTekst, maal, vask };
   if (typeof module !== 'undefined') module.exports = api; else rot.Grav = api;
 })(this);

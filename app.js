@@ -1,5 +1,5 @@
 'use strict';
-const VERSJON = '1.3.0', VERSJONSDATO = '28.12.2026 kl. 09:30';
+const VERSJON = '1.4.0', VERSJONSDATO = '28.12.2026 kl. 09:40';
 const $ = id => document.getElementById(id);
 const NOKKEL = 'gravkart-graver';
 let gravlunder = [], feltdata = {}, graver = [], valgtId = null, redigerer = null;
@@ -15,6 +15,23 @@ function el(tag, egenskaper, ...barn) {
   }
   e.append(...barn.filter(b => b !== null && b !== undefined && b !== ''));
   return e;
+}
+
+/* ---------- Rute langs stiene ---------- */
+let veidata = {}; const nettene = {};
+let sisteRute = { nokkel: null, rute: null };
+function finnRute(g, m) {
+  if (!min || !veidata[g.gravlund]) return null;
+  const nokkel = [g.gravlund, ...min.pos, ...m.pos].join();
+  if (sisteRute.nokkel !== nokkel) sisteRute = { nokkel, rute: Grav.rute(nettene[g.gravlund] ||= Grav.nett(veidata[g.gravlund]), min.pos, m.pos) };
+  return sisteRute.rute;
+}
+function tegnRute(g, m) {
+  const r = finnRute(g, m), strek = (l, o) => L.polyline(l, { color: '#a3341f', weight: 4, interactive: false, ...o }).addTo(lagGrav);
+  if (!r) { strek([min.pos, m.pos], { weight: 3, dashArray: '6 8' }); return; }
+  const sti = r.linje.slice(r.inn, r.ut + 1);
+  if (sti.length > 1) { strek(sti, { color: '#fff', weight: 9, opacity: .9 }); strek(sti, { weight: 5 }); }
+  for (const l of [r.linje.slice(0, r.inn + 1), r.linje.slice(r.ut)]) if (l.length > 1) strek(l, { dashArray: '4 8' });
 }
 
 /* ---------- Kart ---------- */
@@ -41,7 +58,7 @@ function tegnGraver() {
     merke.on('click', () => velg(g.id));
     merke.on('dragend', () => { const p = merke.getLatLng(); settPos(g, [p.lat, p.lng], null); });
     merke.addTo(lagGrav);
-    if (valgt && min) L.polyline([min.pos, m.pos], { color: '#a3341f', weight: 3, dashArray: '6 8', interactive: false }).addTo(lagGrav);
+    if (valgt && min) tegnRute(g, m);
   }
 }
 
@@ -86,12 +103,16 @@ function tegnVei() {
   if (!vei || !g) return;
   const m = Grav.maal(g, graver, gravlunder, feltdata);
   if (!min) { vei.replaceChildren('Slå på «Vis hvor jeg er» for avstand og retning.'); return; }
-  const d = Grav.avstand(min.pos, m.pos), r = Grav.retning(min.pos, m.pos);
+  const d = Grav.avstand(min.pos, m.pos), rute = finnRute(g, m);
+  // Pila peker litt fram på stien. Ved slutten av stien peker den rett mot målet.
+  const avSti = rute && Grav.avstand(min.pos, rute.linje[rute.ut]) < 8;
+  const r = Grav.retning(min.pos, rute && !avSti ? Grav.framover(rute.linje, 15) : m.pos);
+  const tekst = !rute ? `${Grav.meter(d)} mot ${Grav.himmel(r)}` : avSti || rute.inn === rute.ut ? `Gå av stien, ${Grav.meter(d)} mot ${Grav.himmel(r)}` : `${Grav.meter(rute.meter)} å gå, først mot ${Grav.himmel(r)}`;
   const pil = el('span', { class: 'pil', 'aria-hidden': 'true' }, '↑');
   pil.style.transform = `rotate(${r - (kompass ?? 0)}deg)`;
   const fremme = d <= Math.max(8, min.noyaktighet);
-  vei.replaceChildren(pil, el('span', {}, el('strong', {}, fremme ? 'Du er omtrent fremme' : `${Grav.meter(d)} mot ${Grav.himmel(r)}`),
-    el('small', {}, kompass === null ? 'Pila regner med at toppen av skjermen peker mot nord.' : 'Pila følger kompasset.')));
+  vei.replaceChildren(pil, el('span', {}, el('strong', {}, fremme ? 'Du er omtrent fremme' : tekst),
+    el('small', {}, rute ? 'Heltrukken strek følger stiene, stiplet er utenfor sti. ' : 'Luftlinje. Rute langs stiene vises når du er ved gravlunden. ', kompass === null ? 'Pila regner med at toppen av skjermen peker mot nord.' : 'Pila følger kompasset.')));
 }
 
 function tegnValgt() {
@@ -355,6 +376,8 @@ $('versjon').textContent = `Gravkart v${VERSJON} · ${VERSJONSDATO}`;
   try {
     [gravlunder, feltdata] = await Promise.all(['gravlunder.json', 'felt.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); }));
   } catch { $('gpsstatus').textContent = 'Fikk ikke lastet gravlundene. Last siden på nytt.'; return; }
+  // Rutene er et tillegg: uten dem vises luftlinje
+  fetch('veier.json').then(r => r.ok ? r.json() : {}).then(d => { veidata = d; if (min) { tegnVei(); tegnGraver(); } }).catch(() => { veidata = {}; });
   try { graver = Grav.vask(JSON.parse(localStorage.getItem(NOKKEL) || '[]'), gravlunder); } catch { graver = []; }
   try { const s = JSON.parse(localStorage.getItem('gravkart-synk')); if (s) { slettet = s.slettet || {}; eier = s.eier || null; } } catch { /* tom synkstatus */ }
   $('fgravlund').append(el('option', { value: '' }, 'Velg gravlund'), ...gravlunder.map(g => el('option', { value: g.id }, g.navn)));

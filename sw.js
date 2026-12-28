@@ -1,6 +1,6 @@
 // Gjør at appen åpner uten dekning. Nett først for appen, lager først for kartruter du alt har sett.
 const APP = 'gravkart-app', RUTER = 'gravkart-ruter', MAKS = 1500;
-const FILER = ['./', 'app.css', 'app.js', 'lib.js', 'gravlunder.json', 'felt.json', 'firebase.json', 'sky.js', 'ikon.svg', 'manifest.webmanifest', 'leaflet/leaflet.js', 'leaflet/leaflet.css'];
+const FILER = ['./', 'app.css', 'app.js', 'lib.js', 'gravlunder.json', 'felt.json', 'veier.json', 'firebase.json', 'sky.js', 'ikon.svg', 'manifest.webmanifest', 'leaflet/leaflet.js', 'leaflet/leaflet.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILER)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 async function app(req) {
